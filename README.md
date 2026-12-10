@@ -35,3 +35,5 @@ Swagger UI доступний на http://127.0.0.1:8000/docs, OpenAPI JSON на
 GitHub Actions запускає тести і передає збирання образу до reusable workflow. Гілка `main` публікує `zazaenjoyer/cicd-lr1-lr2-task-api:latest` з обліковими даними `DOCKERHUB_USERNAME` і `DOCKERHUB_TOKEN`. Інші підтримувані гілки завантажують архів як артефакт. Розпакований `task-api.tar` можна імпортувати командою `docker load -i task-api.tar`.
 
 Конфігурація `azure-pipelines.yml` використовує service connection `dockerhub-connection`. Інтеграція Azure DevOps для цієї роботи очікує відновлення доступу.
+
+Гілка feature/openapi-examples показує приклад запиту в схемі TaskInput у Swagger UI.
