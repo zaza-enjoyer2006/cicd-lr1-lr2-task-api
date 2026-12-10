@@ -1,0 +1,42 @@
+trigger:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  dockerRegistryServiceConnection: dockerhub-connection
+  imageRepository: zazaenjoyer/cicd-lr1-lr2-task-api
+  imageTag: latest
+
+stages:
+  - stage: BuildAndTest
+    jobs:
+      - job: BuildAndTest
+        steps:
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: '3.12'
+          - script: |
+              set -e
+              python -m pip install -r requirements-test.txt
+              python -m compileall -q task_api.py tests
+              python -m unittest discover -s tests -v
+            displayName: Build Python bytecode and run unit tests
+
+  - stage: PackAndPublish
+    dependsOn: BuildAndTest
+    condition: succeeded()
+    jobs:
+      - job: PackAndPublish
+        steps:
+          - task: Docker@2
+            displayName: Build, tag and push Docker image
+            inputs:
+              command: buildAndPush
+              containerRegistry: $(dockerRegistryServiceConnection)
+              repository: $(imageRepository)
+              Dockerfile: $(Build.SourcesDirectory)/Dockerfile
+              buildContext: $(Build.SourcesDirectory)
+              tags: $(imageTag)
