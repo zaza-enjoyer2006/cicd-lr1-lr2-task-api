@@ -61,6 +61,11 @@ class TaskApiTests(unittest.TestCase):
 
     def test_openapi_and_swagger(self):
         schema = self.client.get("/openapi.json").json()
-        self.assertEqual(set(schema["paths"]["/api/tasks"]), {"get", "post"})
-        self.assertEqual(set(schema["paths"]["/api/tasks/{task_id}"]), {"get", "put", "delete"})
+        collection = schema["paths"]["/api/tasks"]
+        item = schema["paths"]["/api/tasks/{task_id}"]
+        self.assertEqual(set(collection), {"get", "post"})
+        self.assertEqual(set(item), {"get", "put", "delete"})
+        self.assertIn("Location", collection["post"]["responses"]["201"]["headers"])
+        self.assertIn("404", item["get"]["responses"])
+        self.assertNotIn("content", item["delete"]["responses"]["204"])
         self.assertIn("Swagger UI", self.client.get("/docs").text)
