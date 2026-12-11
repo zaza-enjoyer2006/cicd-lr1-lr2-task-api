@@ -31,7 +31,8 @@ helm upgrade --install tasks k8s -n demo --create-namespace --wait --wait-for-jo
 helm list -n demo
 kubectl -n demo get pods,svc,statefulset,pvc,job,ingress
 kubectl get pv
-kubectl -n demo logs -l app.kubernetes.io/component=migration --all-containers=false -c alembic
+migration_job=$(kubectl -n demo get job -l app.kubernetes.io/component=migration -o jsonpath='{.items[0].metadata.name}')
+kubectl -n demo logs "job/$migration_job" -c alembic
 kubectl -n demo exec tasks-postgres-0 -- psql -X -U tasks -d tasks -c 'SELECT version_num FROM alembic_version'
 
 kubectl -n traefik port-forward svc/traefik 18080:80 > "${EVIDENCE_DIR:-evidence}/lr4-port-forward.log" 2>&1 &
@@ -46,7 +47,7 @@ curl -fsS -X PUT -H 'Content-Type: application/json' -d '{"title":"LR4 PostgreSQ
 kubectl -n demo exec tasks-postgres-0 -- psql -X -U tasks -d tasks -c "SELECT id, title, done FROM tasks WHERE id=$id"
 kubectl -n demo rollout restart deployment/tasks-backend
 kubectl -n demo rollout status deployment/tasks-backend --timeout=120s
-curl -fsS "$api/tasks/$id" | grep -F '"done":true'
+curl --retry 20 --retry-delay 1 --retry-all-errors -fsS "$api/tasks/$id" | grep -F '"done":true'
 echo "Task $id persisted after backend restart."
 kubectl -n demo delete pod tasks-postgres-0 --timeout=120s
 kubectl -n demo wait --for=condition=Ready pod/tasks-postgres-0 --timeout=120s
