@@ -1,0 +1,8 @@
+apiVersion: backup.example.com/v1alpha1
+kind: DatabaseBackup
+metadata:
+  name: invalid-missing-schedule
+  namespace: demo
+spec:
+  connectionSecretName: users-db-connection
+  backupPVCName: postgres-backups

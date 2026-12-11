@@ -42,3 +42,7 @@ kubectl -n traefik port-forward svc/traefik 18080:80
 Потрібен стандартний StorageClass або `postgres.storageClassName` для вибору іншого. Для окремого середовища створіть власний Secret із ключем `password` і вкажіть його ім'я через `postgres.existingSecret`. Значення `local-demo-only` використовується лише в локальній демонстрації. Зміна пароля Secret для вже ініціалізованого PVC потребує відповідної зміни пароля ролі PostgreSQL. Опційно задайте `ingress.host`, `ingress.className` та `imagePullSecrets` для приватного реєстру.
 
 GitHub Actions тестує API, збирає три образи, пакує Helm Chart в артефакт `task-webapp-chart` та запускає демонстрацію в kind. Публікація до Docker Hub використовує `DOCKERHUB_USERNAME` і `DOCKERHUB_TOKEN`. Якщо їх немає, workflow зберігає образи в `task-images-<SHA>`. Для встановлення образів із реєстру задайте `backend.image.tag`, `frontend.image.tag` і `migration.image.tag` рівними SHA коміту.
+
+## ЛР5. Резервне копіювання
+
+Див. [інструкцію ЛР5](backup/README.md) та демонстраційний сценарій scripts/lr5-verify.sh.
