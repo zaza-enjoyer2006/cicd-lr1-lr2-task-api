@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Список завдань</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Список завдань</h1>
+    <form id="task-form">
+      <label for="title">Назва завдання</label>
+      <input id="title" required maxlength="120" autocomplete="off">
+      <label class="checkbox"><input id="done" type="checkbox"> Виконано</label>
+      <div class="actions">
+        <button type="submit" id="save">Додати</button>
+        <button id="cancel" type="button" hidden>Скасувати</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <ul id="tasks" aria-label="Завдання"></ul>
+  </main>
+</body>
+</html>

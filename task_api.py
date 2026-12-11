@@ -1,9 +1,13 @@
-from itertools import count
-from threading import Lock
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, Response, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from database import TaskRecord, database_engine
+from migrate import schema_is_current
 
 
 class TaskInput(BaseModel):
@@ -14,6 +18,8 @@ class TaskInput(BaseModel):
 
 
 class Task(TaskInput):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
 
 
@@ -25,41 +31,58 @@ NOT_FOUND = {404: {"model": ErrorDetail, "description": "Task not found"}}
 
 
 class TaskStore:
-    def __init__(self) -> None:
-        self._tasks: dict[int, Task] = {}
-        self._ids = count(1)
-        self._lock = Lock()
+    def __init__(self, engine) -> None:
+        self.engine = engine
 
     def list(self) -> list[Task]:
-        with self._lock:
-            return list(self._tasks.values())
+        with Session(self.engine) as session:
+            rows = session.scalars(select(TaskRecord).order_by(TaskRecord.id))
+            return [Task.model_validate(row) for row in rows]
 
     def create(self, data: TaskInput) -> Task:
-        with self._lock:
-            task = Task(id=next(self._ids), **data.model_dump())
-            self._tasks[task.id] = task
-            return task
+        with Session(self.engine) as session, session.begin():
+            row = TaskRecord(**data.model_dump())
+            session.add(row)
+            session.flush()
+            return Task.model_validate(row)
 
     def get(self, task_id: int) -> Task:
-        with self._lock:
-            return self._tasks[task_id]
+        with Session(self.engine) as session:
+            row = session.get(TaskRecord, task_id)
+            if row is None:
+                raise KeyError(task_id)
+            return Task.model_validate(row)
 
     def replace(self, task_id: int, data: TaskInput) -> Task:
-        with self._lock:
-            if task_id not in self._tasks:
+        with Session(self.engine) as session, session.begin():
+            row = session.get(TaskRecord, task_id, with_for_update=True)
+            if row is None:
                 raise KeyError(task_id)
-            task = Task(id=task_id, **data.model_dump())
-            self._tasks[task_id] = task
-            return task
+            row.title = data.title
+            row.done = data.done
+            return Task.model_validate(row)
 
     def delete(self, task_id: int) -> None:
-        with self._lock:
-            del self._tasks[task_id]
+        with Session(self.engine) as session, session.begin():
+            row = session.get(TaskRecord, task_id, with_for_update=True)
+            if row is None:
+                raise KeyError(task_id)
+            session.delete(row)
 
 
-def create_app() -> FastAPI:
-    api = FastAPI(title="Task API", version="1.0.0", description="CRUD for a simple task list.")
-    store = TaskStore()
+def create_app(engine=None) -> FastAPI:
+    api = FastAPI(title="Task API", version="1.1.0", description="CRUD for a simple task list.")
+    store = TaskStore(engine if engine is not None else database_engine())
+
+    @api.get("/api/health", include_in_schema=False)
+    def ready() -> dict[str, str]:
+        try:
+            with store.engine.connect() as connection:
+                if schema_is_current(connection):
+                    return {"status": "ready"}
+        except SQLAlchemyError:
+            pass
+        raise HTTPException(503, "Database schema unavailable")
 
     @api.get("/api/tasks", tags=["Tasks"])
     def list_tasks() -> list[Task]:

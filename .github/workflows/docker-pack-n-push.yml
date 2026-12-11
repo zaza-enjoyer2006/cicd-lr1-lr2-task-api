@@ -20,32 +20,46 @@ permissions:
 
 jobs:
   package:
-    name: Build Docker image and publish or save
+    name: Build and distribute Docker images
     runs-on: ubuntu-latest
     env:
-      IMAGE: ${{ inputs.repository }}:${{ inputs.tag }}
+      REPOSITORY: ${{ inputs.repository }}
+      TAG: ${{ inputs.tag }}
+      REGISTRY_CONFIGURED: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Build Docker image
-        run: docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$IMAGE" .
+      - name: Build images
+        run: |
+          docker build --tag "$REPOSITORY:$TAG" .
+          docker build --tag "$REPOSITORY-frontend:$TAG" frontend
+          docker build --file Dockerfile.migration --tag "$REPOSITORY-migration:$TAG" .
       - name: Sign in to Docker Hub
-        if: github.ref == 'refs/heads/main'
+        if: env.REGISTRY_CONFIGURED == 'true'
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Publish image to Docker Hub
-        if: github.ref == 'refs/heads/main'
-        run: docker push "$IMAGE"
-      - name: Export image to a tar archive
-        if: github.ref != 'refs/heads/main'
-        run: docker save --output "$RUNNER_TEMP/task-api.tar" "$IMAGE"
-      - name: Upload the Docker image artifact
-        if: github.ref != 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+      - name: Publish commit-tagged images to Docker Hub
+        if: env.REGISTRY_CONFIGURED == 'true'
+        run: |
+          for suffix in '' -frontend -migration; do
+            docker push "$REPOSITORY$suffix:$TAG"
+            if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+              docker tag "$REPOSITORY$suffix:$TAG" "$REPOSITORY$suffix:latest"
+              docker push "$REPOSITORY$suffix:latest"
+            fi
+          done
+      - name: Export images for offline deployment
+        if: env.REGISTRY_CONFIGURED != 'true'
+        run: |
+          echo '::notice::Docker Hub secrets unavailable. Saving images as an artifact.'
+          docker save -o "$RUNNER_TEMP/task-images.tar" "$REPOSITORY:$TAG" \
+            "$REPOSITORY-frontend:$TAG" "$REPOSITORY-migration:$TAG"
+      - uses: actions/upload-artifact@v4
+        if: env.REGISTRY_CONFIGURED != 'true'
         with:
-          name: task-api-image-${{ inputs.tag }}
-          path: ${{ runner.temp }}/task-api.tar
+          name: task-images-${{ inputs.tag }}
+          path: ${{ runner.temp }}/task-images.tar
           retention-days: 7
           compression-level: 1
           if-no-files-found: error

@@ -1,0 +1,62 @@
+{{- $root := . -}}
+{{- range $component, $settings := dict "backend" .Values.backend "frontend" .Values.frontend }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "tasks.name" $root }}-{{ $component }}
+spec:
+  selector:
+    app.kubernetes.io/instance: {{ $root.Release.Name }}
+    app.kubernetes.io/component: {{ $component }}
+  ports:
+    - name: http
+      port: {{ $settings.port }}
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tasks.name" $root }}-{{ $component }}
+spec:
+  replicas: {{ $settings.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $root.Release.Name }}
+      app.kubernetes.io/component: {{ $component }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ $root.Release.Name }}
+        app.kubernetes.io/component: {{ $component }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "tasks.pullSecrets" $root | nindent 6 }}
+      {{- if eq $component "backend" }}
+      initContainers:
+        - name: wait-for-schema
+          image: "{{ $settings.image.repository }}:{{ $settings.image.tag }}"
+          imagePullPolicy: {{ $settings.image.pullPolicy }}
+          env:
+            {{- include "tasks.dbEnv" $root | nindent 12 }}
+          command: ["/bin/sh", "-ec"]
+          args: ["until python migrate.py check; do sleep 3; done"]
+      {{- end }}
+      containers:
+        - name: {{ $component }}
+          image: "{{ $settings.image.repository }}:{{ $settings.image.tag }}"
+          imagePullPolicy: {{ $settings.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ if eq $component "backend" }}{{ $settings.port }}{{ else }}80{{ end }}
+          {{- if eq $component "backend" }}
+          args: ["uvicorn", "task_api:app", "--host", "0.0.0.0", "--port", {{ $settings.port | quote }}]
+          env:
+            {{- include "tasks.dbEnv" $root | nindent 12 }}
+          {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ ternary "/api/health" "/" (eq $component "backend") }}
+              port: http
+            periodSeconds: 3
+{{- end }}

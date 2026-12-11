@@ -2,12 +2,21 @@ import unittest
 
 from fastapi.testclient import TestClient
 
+from database import database_engine
+from migrate import upgrade
 from task_api import TaskInput, TaskStore, create_app
 
 
-class TaskStoreTests(unittest.TestCase):
+class DatabaseTestCase(unittest.TestCase):
+    def setUp(self):
+        self.engine = database_engine("sqlite://")
+        self.addCleanup(self.engine.dispose)
+        upgrade(self.engine)
+
+
+class TaskStoreTests(DatabaseTestCase):
     def test_ids_are_not_reused(self):
-        store = TaskStore()
+        store = TaskStore(self.engine)
         first = store.create(TaskInput(title="First"))
         store.delete(first.id)
         second = store.create(TaskInput(title="Second"))
@@ -15,15 +24,16 @@ class TaskStoreTests(unittest.TestCase):
         self.assertEqual(store.list(), [second])
 
     def test_replacing_missing_task_does_not_create_one(self):
-        store = TaskStore()
+        store = TaskStore(self.engine)
         with self.assertRaises(KeyError):
             store.replace(99, TaskInput(title="Missing"))
         self.assertEqual(store.list(), [])
 
 
-class TaskApiTests(unittest.TestCase):
+class TaskApiTests(DatabaseTestCase):
     def setUp(self):
-        self.client = self.enterContext(TestClient(create_app()))
+        super().setUp()
+        self.client = self.enterContext(TestClient(create_app(self.engine)))
 
     def test_crud(self):
         self.assertEqual(self.client.get("/api/tasks").json(), [])

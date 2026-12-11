@@ -1,0 +1,33 @@
+backend:
+  image:
+    repository: zazaenjoyer/cicd-lr1-lr2-task-api
+    tag: local
+    pullPolicy: IfNotPresent
+  replicas: 1
+  port: 8000
+frontend:
+  image:
+    repository: zazaenjoyer/cicd-lr1-lr2-task-api-frontend
+    tag: local
+    pullPolicy: IfNotPresent
+  replicas: 1
+  port: 80
+migration:
+  image:
+    repository: zazaenjoyer/cicd-lr1-lr2-task-api-migration
+    tag: local
+    pullPolicy: IfNotPresent
+postgres:
+  image: postgres:16-alpine
+  database: tasks
+  username: tasks
+  port: 5432
+  storage: 1Gi
+  storageClassName: ""
+  existingSecret: ""
+  demoPassword: local-demo-only
+ingress:
+  enabled: true
+  className: traefik
+  host: ""
+imagePullSecrets: []

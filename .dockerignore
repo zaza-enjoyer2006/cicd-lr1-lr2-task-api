@@ -1,4 +1,10 @@
 *
 !Dockerfile
+!Dockerfile.migration
 !requirements.txt
 !task_api.py
+!database.py
+!migrate.py
+!migrations/
+!migrations/**
+**/__pycache__/

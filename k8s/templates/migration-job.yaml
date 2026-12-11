@@ -1,0 +1,28 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "tasks.name" . }}-migrate-{{ .Release.Revision }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: migration
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 240
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      {{- include "tasks.pullSecrets" . | nindent 6 }}
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.postgres.image | quote }}
+          env:
+            {{- include "tasks.dbEnv" . | nindent 12 }}
+          command: ["/bin/sh", "-ec"]
+          args: ["until psql -X -tAc 'SELECT 1' >/dev/null 2>&1; do sleep 2; done"]
+      containers:
+        - name: alembic
+          image: "{{ .Values.migration.image.repository }}:{{ .Values.migration.image.tag }}"
+          imagePullPolicy: {{ .Values.migration.image.pullPolicy }}
+          env:
+            {{- include "tasks.dbEnv" . | nindent 12 }}

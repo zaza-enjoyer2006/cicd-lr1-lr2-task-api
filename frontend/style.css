@@ -1,0 +1,17 @@
+:root { font: 16px/1.55 system-ui, sans-serif; color: #172b28; background: #eef4f1; }
+main { width: min(42rem, calc(100% - 2rem)); margin: 3rem auto; }
+h1 { font-size: clamp(1.8rem, 5vw, 2.7rem); }
+form, li { background: white; padding: 1.25rem; border: 1px solid #cbdad3; border-radius: .75rem; }
+form { display: grid; gap: .65rem; }
+#title { border: 1px solid #657e75; border-radius: .35rem; padding: .6rem; font: inherit; min-width: 0; }
+.checkbox { display: flex; align-items: center; gap: .45rem; }
+.actions, li { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+button { font: inherit; border: 1px solid #236959; border-radius: .35rem; padding: .4rem .8rem; background: white; color: #174e42; cursor: pointer; }
+button[type="submit"] { color: white; background: #236959; }
+button:disabled { opacity: .65; cursor: wait; }
+button:focus-visible, input:focus-visible { outline: 3px solid #168870; outline-offset: 2px; }
+ul { list-style: none; padding: 0; display: grid; gap: .65rem; }
+li span { flex: 1 1 12rem; overflow-wrap: anywhere; }
+li .complete { text-decoration: line-through; color: #526c61; }
+#status { min-height: 1.55em; }
+#status.error { color: #a02731; }
